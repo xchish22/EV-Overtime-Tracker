@@ -613,7 +613,7 @@ details.settings[open]>summary::after{content:"－"}
           <label><input type="radio" name="comp" value="lto">Lieu time (LTO)</label>
           <label><input type="radio" name="comp" value="bb">Black book</label>
         </div></div>
-      <div class="field full ccf"><label for="fCC">Cost centre</label><input type="text" id="fCC" maxlength="20" autocomplete="off" placeholder="e.g. E1384"></div>
+      <div class="field full ccf"><label for="fCC">Collator</label><input type="text" id="fCC" maxlength="30" autocomplete="off" placeholder="e.g. E1384"></div>
       <div class="field full"><label for="fNote">Notes</label><textarea id="fNote" rows="3" maxlength="1000" placeholder="What was it for? e.g. file #, incident, who approved it, court case"></textarea></div>
       <div class="confirmbox" id="confirmBox" hidden>
         <div class="field"><label for="fStub">Pay stub date</label><input type="date" id="fStub"></div>
@@ -736,8 +736,8 @@ details.settings[open]>summary::after{content:"－"}
         <p class="hint">Used when you add on call. Each entry can still be changed.</p></div>
       <div class="field"><label for="sShiftStart">Shift start</label><select id="sShiftStart" class="tsel"></select></div>
       <div class="field"><label for="sShiftEnd">Shift finish</label><select id="sShiftEnd" class="tsel"></select></div>
-      <div class="field"><label for="sCC">Usual cost centre</label><input type="text" id="sCC" maxlength="20" autocomplete="off" placeholder="e.g. E1384"></div>
-      <p class="hint">Filled in on new overtime, callback, court and on-call entries. Change it on an entry when the time goes to a different cost centre.</p>
+      <div class="field"><label for="sCC">Usual collator</label><input type="text" id="sCC" maxlength="30" autocomplete="off" placeholder="e.g. E1384"></div>
+      <p class="hint">Filled in on new overtime, callback, court, on-call and travel expense entries (not vacation or acting pay). Change it on an entry when it goes to a different collator.</p>
       <div class="field full taxset"><span class="label">Lieu time bank starting balances</span>
         <div class="setgrid2">
           <div class="field"><label for="sLtoOt">Overtime LTO (hrs)</label><input type="number" id="sLtoOt" inputmode="decimal" min="0" step="0.25"></div>
@@ -1082,17 +1082,17 @@ function deductions(gross,base,ytd,opt){
 /* ===== CALC END ===== */
 
 /* ---------- versioning (semantic: MAJOR.MINOR.PATCH) ---------- */
-const APP_VERSION="2.24.0";
+const APP_VERSION="2.24.1";
 const DATA_SCHEMA=2;   /* bump only on a MAJOR release that changes how entries or settings are stored */
 const CHANGELOG=[   /* recent releases only */
+  {v:"2.24.1",date:"2026-12-01",kind:"patch",notes:[
+    "Cost centre is now called Collator, and travel expenses have one too (everything except vacation and acting pay)."]},
   {v:"2.24.0",date:"2026-12-01",kind:"minor",notes:[
     "More than one overtime event per day: each is its own entry (e.g. overtime after shift, then a ½-hr phone consult that evening), paid in completed 15-minute blocks. Entries can't overlap in time.",
     "Cost centre on each overtime, callback, court and on-call entry, with your usual one set in Settings."]},
   {v:"2.23.0",date:"2026-11-21",kind:"minor",notes:[
     "Settings has a Rank and step list (Appendix A pay table). Picking your rank fills in your salary and exact hourly rate, so pay works out right for whoever uses the app.",
-    "Acting periods default to the rank above yours."]},
-  {v:"2.22.1",date:"2026-11-21",kind:"patch",notes:[
-    "Pay is worked out with the exact hourly rate (salary ÷ 2,087.04 = $65.967590…), not $65.97, and only the dollar amount is rounded, matching your pay stub (8 hrs OA = $527.74)."]}
+    "Acting periods default to the rank above yours."]}
 ];
 /* Upgrade saved data from older schemas. Each step only adds missing fields, so nothing is lost. */
 function migrateSettings(st){
@@ -1225,7 +1225,7 @@ function repeatHint(){
 }
 function setMode(){const ty=$("fType").value, oc=ty==="oncall", cl=ty==="claim";
   $("ocBox").hidden=!oc; $("clBox").hidden=!cl; document.querySelectorAll("#otForm .wk").forEach(el=>el.hidden=oc||cl);
-  document.querySelector("#otForm .compf").hidden=cl; document.querySelector("#otForm .ccf").hidden=cl; if(cl) claimUI();
+  document.querySelector("#otForm .compf").hidden=cl; document.querySelector("#otForm .ccf").hidden=false; if(cl) claimUI();
   sheetDateTxt();
   if(oc&&!$("ocStart").value) fillOcWindow($("fDate").value||today());}
 const shortD=fmtD;
@@ -1470,7 +1470,7 @@ function buildEntry(e,all){
     const tg=document.createElement("span"); tg.className="tag"+(oc?" ocl":cl?" cll":""); tg.textContent=cl?"NJC":rateTxt(e); t.append(tg);
     if(lto){const t2=document.createElement("span");t2.className="tag"+(bb?" bbt":"");t2.textContent=bb?"Black book":"LTO";t.append(t2);}
     const m=document.createElement("div"); m.className="e-meta";
-    m.append(cl?claimSummary(e):"PP "+ppNo(e.date)+" · "+whenTxt(e)+(e.cc?" · CC "+e.cc:""));
+    m.append((cl?claimSummary(e):"PP "+ppNo(e.date)+" · "+whenTxt(e))+(e.cc?" · Collator "+e.cc:""));
 
     const m2=document.createElement("div"); m2.className="e-meta";
     if(bb){ m2.append(e.date>today()?"Scheduled · goes to your black book":"In your black book bank"); }
@@ -1636,7 +1636,7 @@ $("addMore").onclick=()=>{ setViewMode(false); lockOtOption(); renderDayHas(); $
 $("sheetDelete").onclick=()=>{const b=$("sheetDelete"); if(!editingId)return; if(b.dataset.armed){const id=editingId; closeSheet(); removeEntry(id);} else {b.dataset.armed="1"; b.textContent="Tap again to delete";}};
 function showSheet(){const d=$("sheet"); if(!d.open){ try{d.showModal();}catch(x){d.setAttribute("open","");} } d.scrollTop=0;}
 function closeSheet(){const d=$("sheet"); if(d.open) d.close(); resetForm(); renderCal();}
-/* Each overtime, callback or court event is its own entry (its own claim and cost centre), so a day can have several.
+/* Each overtime, callback or court event is its own entry (its own claim and collator), so a day can have several.
    They just can't overlap in time. */
 function lockOtOption(){}
 function overlapEntry(ds,start,end){
@@ -1691,7 +1691,7 @@ function renderDayHas(){
     const amt=document.createElement("span"); amt.className="e-amt"; amt.textContent=lto?"+"+hxU(ltoCredit(e)):money(amountOf(e));
     top.append(nm,amt);
     const tm=document.createElement("div"); tm.className="dtime";
-    tm.textContent=e.type==="claim"?claimSummary(e):whenTxt(e)+(e.cc?" · CC "+e.cc:"");
+    tm.textContent=(e.type==="claim"?claimSummary(e):whenTxt(e))+(e.cc?" · Collator "+e.cc:"");
     const hr=document.createElement("div"); hr.className="e-meta";
     hr.append(mathBox(e,workEntries())); if(e.type==="claim"){ const rs=receiptStatus(e); if(rs) hr.append(rs); }
     const st=document.createElement("div"); st.className="e-meta";
@@ -1731,7 +1731,7 @@ $("otForm").addEventListener("submit",async ev=>{
     if(!(P.total>0)){err.textContent="Tick a meal or incidentals, or enter kilometres or other expenses.";err.hidden=false;return;}
     err.hidden=true;
     const prev=editingId?entries[editingId]:null;
-    const e={...c,id:prev?prev.id:"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),note:$("fNote").value.trim(),created:prev?prev.created:Date.now(),
+    const e={...c,id:prev?prev.id:"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),note:$("fNote").value.trim(),cc:$("fCC").value.trim().toUpperCase(),created:prev?prev.created:Date.now(),
       confirmed:prev?!!prev.confirmed:false,stubDate:prev?prev.stubDate||null:null,paid:prev?prev.paid??null:null};
     if(prev&&prev.confirmed){e.stubDate=$("fStub").value||null; const p=$("fPaid").value; e.paid=p===""?null:Math.round(Number(p)*100)/100;}
     entries[e.id]=e; activeKey=payPeriod(e.date,settings.payStart).start; if(!prev&&filter==="done") filter="wait"; closeSheet(); render();
