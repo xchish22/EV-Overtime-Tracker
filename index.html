@@ -572,6 +572,7 @@ details.settings[open]>summary::after{content:"－"}
           <div class="clother"><div class="field"><label for="clStart">Start</label><select id="clStart" class="tsel"></select></div>
             <div class="field"><label for="clEnd">Finish</label><select id="clEnd" class="tsel"></select></div></div>
           <span class="label">Meals</span>
+          <p class="hint" id="clMealHint"></p>
           <div id="clMeals"></div>
           <label class="ckline clinc"><input type="checkbox" id="clInc"><span>Incidentals</span><span class="num clr" id="clIncR"></span></label>
         </div>
@@ -764,6 +765,9 @@ details.settings[open]>summary::after{content:"－"}
           <div class="field"><label for="sClKm">Mileage, BC (per km)</label><input type="number" id="sClKm" inputmode="decimal" min="0" step="0.005"></div>
           <div class="field"><label for="sClPriv">Private accommodation (per night)</label><input type="number" id="sClPriv" inputmode="decimal" min="0" step="0.05"></div>
           <div class="field"><label for="sClAsOf">Rates effective</label><input type="date" id="sClAsOf"></div>
+          <div class="field"><label for="sMtB">Usual breakfast time</label><select id="sMtB" class="tsel"></select></div>
+          <div class="field"><label for="sMtL">Usual lunch time</label><select id="sMtL" class="tsel"></select></div>
+          <div class="field"><label for="sMtD">Usual dinner time</label><select id="sMtD" class="tsel"></select></div>
         </div>
         <p class="hint">From the NJC Travel Directive: Appendix C (meals and incidentals, Canada column) and Appendix B (kilometric rate, British Columbia). They're reviewed every April 1 and October 1; the app reminds you once a new date has passed. Claims you already entered keep the rates they were made with.</p>
       </div>
@@ -865,7 +869,7 @@ details.settings[open]>summary::after{content:"－"}
 const RANKS_ASOF="April 1, 2024 (market adjustment)";
 const RANKS=[["Cst. step 1",71191],["Cst. step 2",92497],["Cst. step 3",100356],["Cst. step 4",108220],["Cst. step 5",115350],
   ["Cpl. step 1",121691],["Cpl. step 2",126311],["Sgt. step 1",133677],["Sgt. step 2",137677],["S/Sgt. step 1",146019],["S/Sgt. step 2",150073],["S/S/M., S/M, C/S/M",150524]];
-const DEFAULTS={rank:"Sgt. step 2",ocDefault:{sDay:5,sTime:"14:00",eDay:1,eTime:"06:00"},claims:{b:29.95,l:30.55,d:62.70,inc:25.00,km:0.63,priv:50.00,asOf:"2026-10-01"},ppOffset:0,rate:65.97,currency:"$",salary:137677,taxBase:120858,payCpp:true,payEi:true,sched:["rto","work","work","work","work","tow","rto"],payStart:"2026-10-29",shift:{start:"06:30",end:"16:30"}};
+const DEFAULTS={rank:"Sgt. step 2",mealTimes:{b:"07:00",l:"12:00",d:"18:00"},ocDefault:{sDay:5,sTime:"14:00",eDay:1,eTime:"06:00"},claims:{b:29.95,l:30.55,d:62.70,inc:25.00,km:0.63,priv:50.00,asOf:"2026-10-01"},ppOffset:0,rate:65.97,currency:"$",salary:137677,taxBase:120858,payCpp:true,payEi:true,sched:["rto","work","work","work","work","tow","rto"],payStart:"2026-10-29",shift:{start:"06:30",end:"16:30"}};
 const mins=t=>{const [h,m]=t.split(":").map(Number);return h*60+m;};
 const dowOf=d=>{const [y,m,dd]=d.split("-").map(Number);return new Date(y,m-1,dd).getDay();};
 const clock=t=>{let [h,m]=t.split(":").map(Number);const ap=h<12?"am":"pm";h=h%12||12;return h+":"+String(m).padStart(2,"0")+ap;};
@@ -1082,16 +1086,15 @@ function deductions(gross,base,ytd,opt){
 /* ===== CALC END ===== */
 
 /* ---------- versioning (semantic: MAJOR.MINOR.PATCH) ---------- */
-const APP_VERSION="2.24.2";
+const APP_VERSION="2.25.0";
 const DATA_SCHEMA=2;   /* bump only on a MAJOR release that changes how entries or settings are stored */
 const CHANGELOG=[   /* recent releases only */
+  {v:"2.25.0",date:"2026-12-07",kind:"minor",notes:[
+    "Single-day travel expenses tick breakfast, lunch and dinner for you from your start and finish times, using your usual meal times in Settings (7:00 am, 12:00 pm and 6:00 pm to start). Untick any meal that was provided."]},
   {v:"2.24.2",date:"2026-12-07",kind:"patch",notes:[
     "Travel expenses are confirmed against your direct deposit, not your pay stub: Confirm deposit, deposit date and amount deposited. The top total now says Waiting to be paid."]},
   {v:"2.24.1",date:"2026-12-01",kind:"patch",notes:[
-    "Cost centre is now called Collator, and travel expenses have one too (everything except vacation and acting pay)."]},
-  {v:"2.24.0",date:"2026-12-01",kind:"minor",notes:[
-    "More than one overtime event per day: each is its own entry (e.g. overtime after shift, then a ½-hr phone consult that evening), paid in completed 15-minute blocks. Entries can't overlap in time.",
-    "Cost centre on each overtime, callback, court and on-call entry, with your usual one set in Settings."]}
+    "Cost centre is now called Collator, and travel expenses have one too (everything except vacation and acting pay)."]}
 ];
 /* Upgrade saved data from older schemas. Each step only adds missing fields, so nothing is lost. */
 function migrateSettings(st){
@@ -1907,10 +1910,10 @@ function applyRank(fromUser){
 }
 $("sRank").addEventListener("change",()=>applyRank(true));
 $("sSalary").addEventListener("input",()=>{ if($("sRank").value==="other"){ const v=Number($("sSalary").value)||0; if(v>0) $("sRate").value=(v/2087.04).toFixed(2); } });
-function fillSettings(){ setTimeout(()=>formatMoneyBoxes($("setForm")),0); { const W=ocDefaults(); $("sOcSDay").value=String(W.sDay); $("sOcSTime").value=W.sTime; $("sOcEDay").value=String(W.eDay); $("sOcETime").value=W.eTime; } { const c=claimRates(); $("sClB").value=c.b; $("sClL").value=c.l; $("sClD").value=c.d; $("sClInc").value=c.inc; $("sClKm").value=c.km; $("sClPriv").value=c.priv; $("sClAsOf").value=c.asOf; }const sh=settings.shift||DEFAULTS.shift;$("sShiftStart").value=sh.start;$("sShiftEnd").value=sh.end;$("sRate").value=settings.rate;$("sLtoOt").value=(settings.ltoStart||{}).ot||0;$("sLtoOc").value=(settings.ltoStart||{}).oc||0;$("sLtoAsOf").value=settings.ltoAsOf||today();$("sSalary").value=settings.salary??DEFAULTS.salary;$("sTaxBase").value=settings.taxBase??DEFAULTS.taxBase;$("sCpp").checked=settings.payCpp??DEFAULTS.payCpp;$("sEi").checked=settings.payEi??DEFAULTS.payEi;$("sCur").value=settings.currency;$("sCC").value=settings.costCentre||"";$("sRank").value=settings.rank&&(settings.rank==="other"||RANKS.some(([n])=>n===settings.rank))?settings.rank:rankOf(settings.salary??DEFAULTS.salary);setTimeout(()=>applyRank(false),0);$("sPayStart").value=settings.payStart||DEFAULTS.payStart;$("sPpNum").value=ppNo(today());payHint();schedDraft=[...(settings.sched||DEFAULTS.sched)];renderSched();}
+function fillSettings(){ setTimeout(()=>formatMoneyBoxes($("setForm")),0); { const W=ocDefaults(); $("sOcSDay").value=String(W.sDay); $("sOcSTime").value=W.sTime; $("sOcEDay").value=String(W.eDay); $("sOcETime").value=W.eTime; } { const c=claimRates(); $("sClB").value=c.b; $("sClL").value=c.l; $("sClD").value=c.d; $("sClInc").value=c.inc; $("sClKm").value=c.km; $("sClPriv").value=c.priv; $("sClAsOf").value=c.asOf; }const sh=settings.shift||DEFAULTS.shift;$("sShiftStart").value=sh.start;$("sShiftEnd").value=sh.end;$("sRate").value=settings.rate;$("sLtoOt").value=(settings.ltoStart||{}).ot||0;$("sLtoOc").value=(settings.ltoStart||{}).oc||0;$("sLtoAsOf").value=settings.ltoAsOf||today();$("sSalary").value=settings.salary??DEFAULTS.salary;$("sTaxBase").value=settings.taxBase??DEFAULTS.taxBase;$("sCpp").checked=settings.payCpp??DEFAULTS.payCpp;$("sEi").checked=settings.payEi??DEFAULTS.payEi;$("sCur").value=settings.currency;{ const M=mealTimes(); $("sMtB").value=M.b; $("sMtL").value=M.l; $("sMtD").value=M.d; }$("sCC").value=settings.costCentre||"";$("sRank").value=settings.rank&&(settings.rank==="other"||RANKS.some(([n])=>n===settings.rank))?settings.rank:rankOf(settings.salary??DEFAULTS.salary);setTimeout(()=>applyRank(false),0);$("sPayStart").value=settings.payStart||DEFAULTS.payStart;$("sPpNum").value=ppNo(today());payHint();schedDraft=[...(settings.sched||DEFAULTS.sched)];renderSched();}
 $("setForm").addEventListener("submit",async ev=>{
   ev.preventDefault();
-  settings={rank:$("sRank").value,costCentre:$("sCC").value.trim().toUpperCase(),vacAllot:settings.vacAllot||{},vacStart:settings.vacStart||{},ocDefault:{sDay:Number($("sOcSDay").value),sTime:$("sOcSTime").value,eDay:Number($("sOcEDay").value),eTime:$("sOcETime").value},claims:{b:Number($("sClB").value)||0,l:Number($("sClL").value)||0,d:Number($("sClD").value)||0,inc:Number($("sClInc").value)||0,km:Number($("sClKm").value)||0,priv:Number($("sClPriv").value)||0,asOf:$("sClAsOf").value||DEFAULTS.claims.asOf},ltoStart:{ot:Math.max(0,Number($("sLtoOt").value)||0),oc:Math.max(0,Number($("sLtoOc").value)||0)},ltoAsOf:$("sLtoAsOf").value||today(),salary:Math.max(0,Number($("sSalary").value)||0),taxBase:Math.max(0,Number($("sTaxBase").value)||0),payCpp:$("sCpp").checked,payEi:$("sEi").checked,rate:Math.max(0,Number($("sRate").value)||0),currency:$("sCur").value||"$",sched:[...schedDraft],payStart:$("sPayStart").value||DEFAULTS.payStart,ppOffset:(Number($("sPpNum").value)||0)-ppNumber(today(),$("sPayStart").value||DEFAULTS.payStart,0),shift:{start:$("sShiftStart").value||DEFAULTS.shift.start,end:$("sShiftEnd").value||DEFAULTS.shift.end}}; render(); updatePreview();
+  settings={rank:$("sRank").value,costCentre:$("sCC").value.trim().toUpperCase(),vacAllot:settings.vacAllot||{},vacStart:settings.vacStart||{},ocDefault:{sDay:Number($("sOcSDay").value),sTime:$("sOcSTime").value,eDay:Number($("sOcEDay").value),eTime:$("sOcETime").value},claims:{b:Number($("sClB").value)||0,l:Number($("sClL").value)||0,d:Number($("sClD").value)||0,inc:Number($("sClInc").value)||0,km:Number($("sClKm").value)||0,priv:Number($("sClPriv").value)||0,asOf:$("sClAsOf").value||DEFAULTS.claims.asOf},mealTimes:{b:$("sMtB").value||DEFAULTS.mealTimes.b,l:$("sMtL").value||DEFAULTS.mealTimes.l,d:$("sMtD").value||DEFAULTS.mealTimes.d},ltoStart:{ot:Math.max(0,Number($("sLtoOt").value)||0),oc:Math.max(0,Number($("sLtoOc").value)||0)},ltoAsOf:$("sLtoAsOf").value||today(),salary:Math.max(0,Number($("sSalary").value)||0),taxBase:Math.max(0,Number($("sTaxBase").value)||0),payCpp:$("sCpp").checked,payEi:$("sEi").checked,rate:Math.max(0,Number($("sRate").value)||0),currency:$("sCur").value||"$",sched:[...schedDraft],payStart:$("sPayStart").value||DEFAULTS.payStart,ppOffset:(Number($("sPpNum").value)||0)-ppNumber(today(),$("sPayStart").value||DEFAULTS.payStart,0),shift:{start:$("sShiftStart").value||DEFAULTS.shift.start,end:$("sShiftEnd").value||DEFAULTS.shift.end}}; render(); updatePreview();
   try{await store.saveSettings(settings);flash("Settings saved");}catch(x){flash("Couldn't save settings. Try again.",true);}
 });
 
@@ -2063,7 +2066,7 @@ function tripDraft(){
     lodgings:(tripState.lodgings||[]).map(l=>({kind:l.kind,nights:Math.max(1,Math.round(Number(l.nights)||1)),amt:l.kind==="hotel"?Math.max(0,r2(Number(l.amt)||0)):0,receipt:l.kind==="hotel"&&!!l.receipt,desc:l.desc||""})),
     km:Math.max(0,Number($("clKm").value)||0),kmRate:R.km,rates:R,others:readOthers(),meals:{},inc:0};
 }
-function claimUI(){
+function claimUI(){ if($("clMealHint")) mealHint();
   const R=clRates||claimRates();
   for(const [k] of MEALS){ const on=$("cl_"+k).checked, u=$("cl_"+k+"_u").checked;
     $("cl_"+k+"_r").textContent=money(R[k]); $("cl_"+k+"_uw").hidden=!on; $("cl_"+k+"_aw").hidden=!(on&&u);
@@ -2443,6 +2446,20 @@ function renderAct(){
     const ed=document.createElement("button"); ed.type="button"; ed.textContent="Edit"; ed.onclick=()=>openAct(a);
     r.append(h,ed); L.append(r); }
 }
+
+/* ---------- meals suggested from your times (single-day travel expenses) ---------- */
+/* The NJC directive has no clock times: a meal can be claimed if you're on travel status when it would usually be eaten (3.2.9).
+   Your usual meal times are in Settings; a meal is ticked when its time falls between your start and finish. */
+const mealTimes=()=>({...DEFAULTS.mealTimes,...(settings.mealTimes||{})});
+function mealsBetween(start,end){ const M=mealTimes(); let a=mins(start), b=mins(end); if(b<=a) b+=1440;
+  const out={}; for(const [k] of MEALS){ const t=mins(M[k]); out[k]=(t>=a&&t<=b)||(t+1440>=a&&t+1440<=b); } return out; }
+function mealHint(){ const M=mealTimes(); $("clMealHint").textContent="Pick your start and finish and meals are ticked from your usual meal times (breakfast "+tLabel(M.b)+", lunch "+tLabel(M.l)+", dinner "+tLabel(M.d)+"; change them in Settings). Untick any meal that was provided."; }
+function autoMeals(){
+  if(!timesUsed("clStart","clEnd")) return; const on=mealsBetween($("clStart").value,$("clEnd").value);
+  for(const [k] of MEALS){ const cb=$("cl_"+k); if(cb&&cb.checked!==on[k]){ cb.checked=on[k]; cb.dispatchEvent(new Event("change")); } }
+  claimUI(); updatePreview();
+}
+["clStart","clEnd"].forEach(id=>$(id).addEventListener("change",autoMeals));
 
 /* ---------- backup & restore ---------- */
 const BK_KEY="ot-last-backup";
