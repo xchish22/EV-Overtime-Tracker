@@ -515,9 +515,9 @@ details.settings[open]>summary::after{content:"－"}
     <div class="status" id="status">Loading…</div>
   </header>
   <section class="card totals" aria-label="Totals">
-    <div><div class="label">Waiting for pay stub</div><div class="big wait" id="wAmt">$0.00</div><div class="netl" id="wNet"></div><div class="small" id="wHrs">0 entries</div></div>
+    <div><div class="label">Waiting to be paid</div><div class="big wait" id="wAmt">$0.00</div><div class="netl" id="wNet"></div><div class="small" id="wHrs">0 entries</div></div>
     <div><div class="label">Confirmed <span id="yrLbl"></span> YTD</div><div class="big done" id="cAmt">$0.00</div><div class="netl" id="cNet"></div><div class="small" id="cHrs">0 entries</div></div>
-    <div class="wsplit" id="wSplit" aria-label="Waiting for pay stub, by type"></div>
+    <div class="wsplit" id="wSplit" aria-label="Waiting to be paid, by type"></div>
   </section>
   </div>
 
@@ -616,8 +616,8 @@ details.settings[open]>summary::after{content:"－"}
       <div class="field full ccf"><label for="fCC">Collator</label><input type="text" id="fCC" maxlength="30" autocomplete="off" placeholder="e.g. E1384"></div>
       <div class="field full"><label for="fNote">Notes</label><textarea id="fNote" rows="3" maxlength="1000" placeholder="What was it for? e.g. file #, incident, who approved it, court case"></textarea></div>
       <div class="confirmbox" id="confirmBox" hidden>
-        <div class="field"><label for="fStub">Pay stub date</label><input type="date" id="fStub"></div>
-        <div class="field"><label for="fPaid">Amount on stub</label><input type="number" id="fPaid" inputmode="decimal" min="0" step="0.01" placeholder="optional"></div>
+        <div class="field"><label for="fStub" id="fStubLbl">Pay stub date</label><input type="date" id="fStub"></div>
+        <div class="field"><label for="fPaid" id="fPaidLbl">Amount on stub</label><input type="number" id="fPaid" inputmode="decimal" min="0" step="0.01" placeholder="optional"></div>
       </div>
       <p class="preview" id="preview">Expected pay: <b>$0.00</b></p>
       <div class="taxbox" id="taxBox" hidden aria-live="polite"></div>
@@ -695,8 +695,8 @@ details.settings[open]>summary::after{content:"－"}
     <div class="confbody">
       <p id="confMsg" class="small"></p>
       <div class="confgrid" id="confFields">
-        <div class="field"><label for="confStub">Pay stub date</label><input type="date" id="confStub"></div>
-        <div class="field"><label for="confPaid">Amount on stub (optional)</label><input type="number" id="confPaid" inputmode="decimal" min="0" step="0.01"></div>
+        <div class="field"><label for="confStub" id="confStubLbl">Pay stub date</label><input type="date" id="confStub"></div>
+        <div class="field"><label for="confPaid" id="confPaidLbl">Amount on stub (optional)</label><input type="number" id="confPaid" inputmode="decimal" min="0" step="0.01"></div>
       </div>
       <div class="actions"><button type="button" class="btn-primary" id="confYes">Confirm</button><button type="button" id="confNo">Cancel</button></div>
     </div>
@@ -1082,17 +1082,16 @@ function deductions(gross,base,ytd,opt){
 /* ===== CALC END ===== */
 
 /* ---------- versioning (semantic: MAJOR.MINOR.PATCH) ---------- */
-const APP_VERSION="2.24.1";
+const APP_VERSION="2.24.2";
 const DATA_SCHEMA=2;   /* bump only on a MAJOR release that changes how entries or settings are stored */
 const CHANGELOG=[   /* recent releases only */
+  {v:"2.24.2",date:"2026-12-07",kind:"patch",notes:[
+    "Travel expenses are confirmed against your direct deposit, not your pay stub: Confirm deposit, deposit date and amount deposited. The top total now says Waiting to be paid."]},
   {v:"2.24.1",date:"2026-12-01",kind:"patch",notes:[
     "Cost centre is now called Collator, and travel expenses have one too (everything except vacation and acting pay)."]},
   {v:"2.24.0",date:"2026-12-01",kind:"minor",notes:[
     "More than one overtime event per day: each is its own entry (e.g. overtime after shift, then a ½-hr phone consult that evening), paid in completed 15-minute blocks. Entries can't overlap in time.",
-    "Cost centre on each overtime, callback, court and on-call entry, with your usual one set in Settings."]},
-  {v:"2.23.0",date:"2026-11-21",kind:"minor",notes:[
-    "Settings has a Rank and step list (Appendix A pay table). Picking your rank fills in your salary and exact hourly rate, so pay works out right for whoever uses the app.",
-    "Acting periods default to the rank above yours."]}
+    "Cost centre on each overtime, callback, court and on-call entry, with your usual one set in Settings."]}
 ];
 /* Upgrade saved data from older schemas. Each step only adds missing fields, so nothing is lost. */
 function migrateSettings(st){
@@ -1320,7 +1319,7 @@ function render(){
     row("Total","tt",money(A.tot),money(C.tot));
     row("≈ take-home","",money(A.totNet),money(C.totNet),true);
     T.append(tb);
-    const nt=document.createElement("div"); nt.className="wnote"; nt.textContent="Expenses = travel expenses. They aren't taxed, so take-home = pay after tax + expenses. YTD counts what's been confirmed on a "+yr0+" pay stub."+(A.lto||C.lto?" Lieu time is in the banks below, not in dollars.":""); T.append(nt);
+    const nt=document.createElement("div"); nt.className="wnote"; nt.textContent="Expenses = travel expenses. They aren't taxed, so take-home = pay after tax + expenses. Travel expenses are paid by direct deposit, not on your pay stub. YTD counts pay confirmed on a "+yr0+" pay stub and expenses deposited in "+yr0+"."+(A.lto||C.lto?" Lieu time is in the banks below, not in dollars.":""); T.append(nt);
   }
   for(const [k,id,name,cap] of [["ot","bankOt","Overtime LTO bank","25.12"],["oc","bankOc","OA LTO bank","25.13"]]){
     const B=bankBalance(all,k), tot=Math.max(0,B.start+B.earned-B.used), full=tot>=80, el=$(id); el.textContent="";
@@ -1461,7 +1460,7 @@ function buildEntry(e,all){
     li.setAttribute("aria-label","Open "+nice(e.date)+" "+typ.name+" to edit and see the tax breakdown");
     li.onclick=ev=>{ if(ev.target.closest("button,label.chk,input")) return; startEdit(e.id); };
     li.onkeydown=ev=>{ if((ev.key==="Enter"||ev.key===" ")&&ev.target===li){ ev.preventDefault(); startEdit(e.id); } };
-    const chk=document.createElement("label"); chk.className="chk"; chk.title=e.confirmed?"Confirmed on pay stub":"Mark as confirmed on pay stub";
+    const chk=document.createElement("label"); chk.className="chk"; chk.title=cl?(e.confirmed?"Deposit received":"Mark the deposit as received"):e.confirmed?"Confirmed on pay stub":"Mark as confirmed on pay stub";
     const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!e.confirmed; cb.setAttribute("aria-label",(e.confirmed?"Unmark ":"Confirm ")+nice(e.date));
     cb.onchange=()=>{ const want=cb.checked; cb.checked=!want; askConfirm(e.id,want); }; chk.append(cb,document.createElement("span"));
     const main=document.createElement("div"); main.className="e-main";
@@ -1475,8 +1474,8 @@ function buildEntry(e,all){
     const m2=document.createElement("div"); m2.className="e-meta";
     if(bb){ m2.append(e.date>today()?"Scheduled · goes to your black book":"In your black book bank"); }
     else if(e.confirmed){
-      const ok=document.createElement("span"); ok.className="okt"; ok.textContent=(lto?(oc?"In on-call LTO bank":"In LTO bank"):"On stub")+(e.stubDate?" "+nice(e.stubDate):""); m2.append(ok);
-      if(!lto&&e.paid!=null&&Math.abs(e.paid-xp(e))>=0.01){const d=document.createElement("span");d.className="diff";d.textContent=" · stub "+money(e.paid)+" vs "+money(xp(e))+" expected";m2.append(d);}
+      const ok=document.createElement("span"); ok.className="okt"; ok.textContent=(lto?(oc?"In on-call LTO bank":"In LTO bank"):cl?"Deposited":"On stub")+(e.stubDate?" "+nice(e.stubDate):""); m2.append(ok);
+      if(!lto&&e.paid!=null&&Math.abs(e.paid-xp(e))>=0.01){const d=document.createElement("span");d.className="diff";d.textContent=" · "+(cl?"deposit ":"stub ")+money(e.paid)+" vs "+money(xp(e))+" expected";m2.append(d);}
     }else if(oc&&e.ocStart&&e.ocStart<=nowLocal()&&e.ocEnd>nowLocal()) m2.append("In progress · ends "+dtShort(e.ocEnd));
     else if(e.date>today()) m2.append("Scheduled");
     else { const dd=Math.round((toMs(today()+"T00:00")-toMs(((e.type==="oncall"&&e.ocEnd)?e.ocEnd.slice(0,10):e.date)+"T00:00"))/86400000);
@@ -1595,6 +1594,7 @@ function startEdit(id){
   $("fCC").value=e.cc!=null?e.cc:""; $("fType").value=e.type||"ot"; lastType=e.type||"ot"; sheetDay=e.date; $("fDate").value=e.date; $("fStart").value=e.start||""; $("fEnd").value=e.end||""; if(e.start&&e.end) markTimes("fStart","fEnd"); $("fHours").value=e.hours; $("fHours").dataset.typed="1"; $("fRecalled").checked=e.recalled!=null?!!e.recalled:(e.mult==2&&autoRate(e.date,false,settings.sched,settings.shift).mult!==2); calMonth=e.date.slice(0,7); setComp(e.comp||"cash"); $("fNote").value=e.note||"";
   if(e.type==="oncall"){setOcLevel(e.level||"OA");$("ocStart").value=e.ocStart||"";$("ocEnd").value=e.ocEnd||"";}
   if(e.type==="claim") fillClaimForm(e); setMode();
+  $("fStubLbl").textContent=e.type==="claim"?"Deposit date":"Pay stub date"; $("fPaidLbl").textContent=e.type==="claim"?"Amount deposited":"Amount on stub";
   $("confirmBox").hidden=!e.confirmed; $("fStub").value=e.stubDate||""; $("fPaid").value=e.paid!=null?fmtMoney(e.paid):"";
   $("formTitle").textContent="Edit entry"; $("saveBtn").textContent="Save changes"; $("cancelEdit").hidden=false;
   setViewMode(false); lockOtOption(); $("formTitle").textContent="Edit entry"; $("sheetDelete").hidden=false; $("ocRepeatBox").hidden=true; $("sheetDelSeries").hidden=!e.seriesId; repeatHint(); renderDayHas(); updatePreview(); renderCal(); showSheet();
@@ -1695,15 +1695,15 @@ function renderDayHas(){
     const hr=document.createElement("div"); hr.className="e-meta";
     hr.append(mathBox(e,workEntries())); if(e.type==="claim"){ const rs=receiptStatus(e); if(rs) hr.append(rs); }
     const st=document.createElement("div"); st.className="e-meta";
-    if(e.confirmed){const ok=document.createElement("span");ok.className="okt";ok.textContent="Confirmed"+(e.stubDate?" on stub "+nice(e.stubDate):"");st.append(ok);}
-    else st.textContent=bb?"In your black book bank":e.date>today()?"Scheduled":"Waiting for pay stub";
+    if(e.confirmed){const ok=document.createElement("span");ok.className="okt";ok.textContent=e.type==="claim"?"Deposited"+(e.stubDate?" "+nice(e.stubDate):""):"Confirmed"+(e.stubDate?" on stub "+nice(e.stubDate):"");st.append(ok);}
+    else st.textContent=bb?"In your black book bank":e.date>today()?"Scheduled":e.type==="claim"?"Waiting for direct deposit":"Waiting for pay stub";
     card.append(top,tm,hr,st);
     { const n=netInfo(e); if(n){ const nl=document.createElement("div"); nl.className="e-meta netd"; nl.textContent=netText(n); card.append(nl); } }
     if(e.note){const nt=document.createElement("div");nt.className="e-note";nt.textContent=e.note;card.append(nt);}
     else{const nn=document.createElement("div");nn.className="e-meta";nn.textContent="No notes";card.append(nn);}
     const bx=document.createElement("div"); bx.className="dbtns";
     const eb=document.createElement("button"); eb.type="button"; eb.textContent="Edit"; eb.onclick=()=>startEdit(e.id);
-    const cb=document.createElement("button"); cb.type="button"; cb.textContent=e.confirmed?"Unconfirm":"Confirm on stub";
+    const cb=document.createElement("button"); cb.type="button"; cb.textContent=e.confirmed?"Unconfirm":e.type==="claim"?"Confirm deposit":"Confirm on stub";
     cb.onclick=()=>askConfirm(e.id,!e.confirmed,renderDayHas);
     if(bb) cb.hidden=true; bx.append(eb,cb); card.append(bx); box.append(card);
   }
@@ -1781,7 +1781,7 @@ $("otForm").addEventListener("submit",async ev=>{
 async function toggle(id,on,stubDate,paid){
   const e={...entries[id],confirmed:on,stubDate:on?(stubDate||today()):null,paid:on?(paid!==undefined?paid:entries[id].paid??null):null};
   entries[id]=e; render();
-  try{await store.save(e);flash(on?"Confirmed on your pay stub":"Moved back to waiting");}catch(x){flash("Couldn't save. Try again.",true);}
+  try{await store.save(e);flash(on?(e.type==="claim"?"Deposit confirmed":"Confirmed on your pay stub"):"Moved back to waiting");}catch(x){flash("Couldn't save. Try again.",true);}
 }
 /* Ask before confirming (or un-confirming) an entry against a pay stub. */
 let confPending=null;
@@ -1790,7 +1790,8 @@ function askConfirm(id,on,after){
   const typ=TYPES[e.type]||TYPES.ot, lto=e.comp==="lto"&&e.type!=="claim", cl=e.type==="claim";
   $("confTitle").textContent=on?(lto?"Confirm lieu time banked?":cl?"Confirm travel expenses paid?":"Confirm overtime paid?"):"Move back to waiting?";
   $("confWhat").textContent=nice(e.date)+" · "+(cl?(e.trip?"Travel expenses (trip)":"Travel expenses"):typ.name+(e.type==="oncall"?" ("+(e.level||"OA")+")":""))+" · "+(lto?"+"+hx(ltoCredit(e))+" hrs LTO":money(xp(e)));
-  $("confMsg").textContent=on?(lto?"Check that these hours show in your lieu time bank, then confirm.":"Check that this shows on your pay stub. Add the stub date and, if you like, the amount it paid."):"This removes the confirmation and the stub date and amount saved with it.";
+  $("confStubLbl").textContent=cl?"Deposit date":"Pay stub date"; $("confPaidLbl").textContent=cl?"Amount deposited (optional)":"Amount on stub (optional)";
+  $("confMsg").textContent=on?(lto?"Check that these hours show in your lieu time bank, then confirm.":cl?"Travel expenses are paid by direct deposit, not on your pay stub. Check that the deposit is in your bank account, then add the deposit date and, if you like, the amount.":"Check that this shows on your pay stub. Add the stub date and, if you like, the amount it paid."):"This removes the confirmation and the stub date and amount saved with it.";
   $("confFields").hidden=!on; $("confPaid").closest(".field").hidden=lto;
   $("confStub").value=e.stubDate||today(); $("confPaid").value=e.paid!=null?fmtMoney(e.paid):""; $("confPaid").placeholder=lto?"":money(xp(e)).replace(/[^0-9.]/g,"");
   $("confYes").textContent=on?"Confirm":"Move back to waiting"; $("confYes").classList.toggle("btn-primary",true);
